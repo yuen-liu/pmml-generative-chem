@@ -1,0 +1,8 @@
+# CPU-only. Install into toy/.venv:
+#   python -m venv toy/.venv
+#   toy/.venv/bin/pip install -r toy/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy==2.2.6
+torch==2.7.1+cpu
+matplotlib==3.10.3
+pytest==8.4.2
