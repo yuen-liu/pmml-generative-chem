@@ -1,0 +1,7 @@
+pdb_id,receptor,ref_ligand,ref_heavy_atoms,pocket_residues,ref_smiles,rank
+14gs,14gs-A-rec-20gs-cbd-lig-tt-min-0-pocket10.pdb,14gs-A-rec-20gs-cbd-lig-tt-min-0-pocket10_14gs-A-rec-20gs-cbd-lig-tt-min-0.sdf,22,32,Nc1cc(S(O)(O)O)c(N)c2c1C(=O)c1ccccc1C2=O,0
+1umd,1umd-B-rec-1umb-tdp-lig-tt-docked-1-pocket10.pdb,1umd-B-rec-1umb-tdp-lig-tt-docked-1-pocket10_1umd-B-rec-1umb-tdp-lig-tt-docked-1.sdf,26,68,CC1=C(CCO[P@](=O)(O)OP(=O)(O)O)SCN1Cc1cnc(C)nc1N,12
+3kc1,3kc1-A-rec-3kc1-2t6-lig-tt-min-0-pocket10.pdb,3kc1-A-rec-3kc1-2t6-lig-tt-min-0-pocket10_3kc1-A-rec-3kc1-2t6-lig-tt-min-0.sdf,21,37,NC(=O)C1=CCC(OCP(=O)(O)O)=C2C1=Cc1scnc12,23
+4g3d,4g3d-B-rec-4idv-13v-lig-tt-min-0-pocket10.pdb,4g3d-B-rec-4idv-13v-lig-tt-min-0-pocket10_4g3d-B-rec-4idv-13v-lig-tt-min-0.sdf,27,63,COCCOc1cnc(N)nc1C1=CN=C2C=CC(C#CC(C)(C)O)=CC12,35
+4tos,4tos-A-rec-4tos-355-lig-tt-min-0-pocket10.pdb,4tos-A-rec-4tos-355-lig-tt-min-0-pocket10_4tos-A-rec-4tos-355-lig-tt-min-0.sdf,42,63,CC1C=CC=C2N=C(Cn3c(=O)n(C[C@H]4CC[C@H](C(=O)NCc5ccccc5)CC4)c(=O)c4ccccc43)CC(=O)N21,46
+5w2g,5w2g-A-rec-5w2i-adp-lig-tt-min-0-pocket10.pdb,5w2g-A-rec-5w2i-adp-lig-tt-min-0-pocket10_5w2g-A-rec-5w2i-adp-lig-tt-min-0.sdf,27,51,Nc1ncnc2c1ncn2[C@@H]1O[C@H](CO[P@](=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O,58
