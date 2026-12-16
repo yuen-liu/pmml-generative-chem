@@ -1,0 +1,79 @@
+# Toy pocket-conditioned sampling benchmark. Every number lives here.
+# Read with stdlib tomllib; no config value is duplicated in code.
+
+[space]
+n_slots = 5          # F: fragment slots per "molecule"
+vocab = 8            # V: fragments per slot  -> |X| = V**F = 32768
+
+[prior]
+# Autoregressive first-order Markov chain over slots:
+#   p(x_f | x_{f-1}) = softmax(a[f] + W[x_{f-1}])
+# Coupled between adjacent slots, so not factorized, but normalized in closed form.
+seed = 20261213
+slot_logit_scale = 1.0     # sd of a[f, v]
+coupling_scale = 0.75      # sd of W[u, v]
+
+[reward]
+# r(x) = lambda_b * r_b(x) + lambda_s * r_s(x)
+#   r_b: max_k decay ** hamming(x, m_k)   -- the planted modes ("binding")
+#   r_s: -mean_f cost[x_f]                -- smooth, additive ("synthesizability")
+seed = 7701
+n_modes = 6                # K
+min_mode_separation = 4    # min pairwise Hamming distance between planted modes
+mode_decay = 0.35          # r_b falls 1 -> 0.35 -> 0.12 over Hamming distance 0,1,2
+basin_radius = 1           # Hamming radius defining a mode's basin, for coverage
+lambda_b = 1.0
+lambda_s = 0.5
+# Mode references are stratified across the prior's log-probability: the K modes are
+# drawn so their log p(m_k) spans this quantile range of log p over all of X, which is
+# what makes collapse onto the prior-easy modes visible in coverage.
+stratify_low_quantile = 0.30
+stratify_high_quantile = 0.70
+
+[target]
+# pi(x|c) ∝ p(x) * exp(r(x)/beta). beta fixed here, before any sampler exists, so that
+# pi puts ~60-70% of its mass inside the union of the K basins (see results/README.md).
+beta = 0.08
+
+[metrics]
+coverage_mass_threshold = 0.01   # a planted mode counts as covered at >= 1% of mass
+tv_sample_sizes = [1000, 4000, 16000, 64000]  # for the plug-in TV / more-samples test
+tv_eval_samples = 16000          # plug-in TV sample size at each checkpoint
+bootstrap_resamples = 200        # SE on plug-in TV
+
+[run]
+seed = 1234
+n_seeds = 5                       # replicates per configuration; metrics are reported as
+                                 # mean +- sd across seeds (see results/README.md)
+train_steps = 600
+checkpoint_every = 25
+eval_samples = 20000             # samples drawn per sampler per checkpoint
+
+[rl]
+# REINFORCE on E_q[r] - beta * KL(q || p), tabular full-prefix autoregressive policy.
+batch_size = 256
+learning_rate = 0.05
+baseline_momentum = 0.9
+entropy_bonus = 0.0
+
+[gfn]
+# Trajectory balance, same tabular policy, terminating reward p(x) * exp(r(x)/beta).
+batch_size = 256
+learning_rate = 0.05
+logz_learning_rate = 0.5
+exploration_eps = 0.05           # uniform mixture in the behaviour policy
+
+[smc]
+# Annealed SMC over temperature: pi_t ∝ p(x) * exp(gamma_t * r(x) / beta), gamma 0 -> 1.
+# The real sampler (twisted diffusion, Wu et al. 2023) anneals over noise level instead.
+n_particles = 20000             # matched to run.eval_samples, so SMC's particle system and the
+                                 # other samplers' evaluation draws are the same size
+ess_threshold = 0.5              # resample when normalised ESS falls below this
+mcmc_moves_per_step = 1          # Metropolis-within-Gibbs sweeps after each reweight
+
+[sweep]
+# Identical budget per sampler: six configurations each, selected by MEAN REWARD
+# (not by TV), per notes/toy_prereg.md.
+rl_learning_rates = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]
+gfn_learning_rates = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2]
+smc_ess_thresholds = [0.1, 0.25, 0.4, 0.5, 0.7, 0.9]
