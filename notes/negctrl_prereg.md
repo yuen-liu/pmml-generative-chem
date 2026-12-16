@@ -358,3 +358,78 @@ followed by the count under a magnitude floor as a *sensitivity analysis only*. 
 direction count with no magnitude floor can turn on a gap of 0.0002 and so look categorical when
 it is not — is recorded as a lesson for future preregistrations, not repaired in this one after
 the fact.
+
+## Matrix caveats, recorded after the result (2026-12-16)
+
+Declared post-hoc. None of these amend the registered primary, which stands exactly as committed
+in `bb08a1d`: pooled by-target gap **-0.0385**, 95% CI [-0.0832, +0.0043] over six targets,
+negative in 4/6, a null under the >=5/6 direction rule.
+
+### 1. About a sixth of the docked ligands fail RDKit sanitisation
+
+`negctrl/dock.py` reads the generated SDFs with `sanitize=False` (dock.py:44) and names the i-th
+record `mol{i:04d}` regardless, so every record reached gnina. Re-reading the same files with a
+sanitising supplier (`negctrl/diversity_baseline.py`):
+
+| pocket | records | valid | invalid | valid % |
+|--------|--------:|------:|--------:|--------:|
+| 14gs   | 300 | 263 | 37 | 87.7% |
+| 1umd   | 300 | 226 | 74 | 75.3% |
+| 3kc1   | 300 | 258 | 42 | 86.0% |
+| 4g3d   | 300 | 245 | 55 | 81.7% |
+| 4tos   | 300 | 267 | 33 | 89.0% |
+| 5w2g   | 300 | 257 | 43 | 85.7% |
+| **total** | **1800** | **1516** | **284** | **84.2%** |
+
+This is a property of generation, not of the contrast: the same molecules appear in every cell of
+their row, so invalid ligands cannot manufacture a matched/mismatched difference. It does mean
+roughly a sixth of the docked ligands are chemically dubious, which weakens the matrix numbers as
+chemistry independent of the dynamic-range problem.
+
+**POST-HOC SENSITIVITY** (`negctrl/sensitivity_valid_only.py`, which imports the registered
+loader and bootstrap unchanged, same B and seed, and drops only rows whose source molecule fails
+sanitisation — 9,000 of 10,692 rows kept):
+
+| target | gap (registered) | gap (valid only) | delta | 95% CI, valid, over molecules |
+|--------|-----------------:|-----------------:|------:|------------------------------:|
+| 14gs | -0.1167 | -0.1192 | -0.0025 | [-0.1269, -0.1111] |
+| 1umd | -0.1018 | -0.0979 | +0.0038 | [-0.1110, -0.0850] |
+| 3kc1 | -0.0385 | -0.0372 | +0.0013 | [-0.0471, -0.0272] |
+| 4g3d | +0.0273 | +0.0216 | -0.0057 | [+0.0097, +0.0341] |
+| 4tos | -0.0126 | -0.0047 | +0.0079 | [-0.0126, +0.0033] |
+| 5w2g | +0.0111 | +0.0159 | +0.0048 | [+0.0108, +0.0210] |
+
+Pooled, valid only: **-0.0369**, 95% CI [-0.0812, +0.0055], negative in 4/6. The verdict does not
+move: same sign, same 4/6, overlapping CI, every per-target shift under 0.008. The null is not an
+artefact of invalid molecules. (The registered pooled CI recomputed inside this script prints
+[-0.0832, +0.0031] rather than [-0.0832, +0.0043]: the bootstrap RNG is consumed in a different
+order when both analyses run in one process. The committed value is the one of record.)
+
+### 2. Molecule size as a third candidate artefact
+
+Vina efficiency divides by heavy-atom count, so small denominators both inflate per-atom values
+and make them noisier. 14gs has the largest gap and by far the smallest molecules:
+
+| pocket | mean heavy atoms (valid) | gap (registered) |
+|--------|-------------------------:|-----------------:|
+| 14gs | 16.7 | -0.1167 |
+| 3kc1 | 22.2 | -0.0385 |
+| 5w2g | 23.3 | +0.0111 |
+| 4g3d | 26.1 | +0.0273 |
+| 1umd | 26.8 | -0.1018 |
+| 4tos | 31.0 | -0.0126 |
+
+Stated carefully: size is a candidate explanation for the *extreme* value at 14gs, whose
+molecules sit 5.5 heavy atoms below the next smallest and 14 below 4tos. It does not order the
+rest — 1umd at 26.8 has the second-largest negative gap while 4g3d at 26.1 is positive — so size
+is not offered as an explanation of the pattern, only as a reason to distrust the largest single
+value. A size-matched re-analysis would test it; it has not been run.
+
+### 3. Baseline diversity is not offered as an explanation
+
+The pre-finetuning diversity baseline (`poster_assets/baseline/diversity_baseline.csv`) does not
+order the gaps and no relationship is claimed: 4g3d at 98.8% distinct scaffolds gives +0.027
+while 4tos at 99.6% gives -0.026, and 1umd at 66.8% gives -0.102. As a bare observation, 5w2g is
+the extreme pocket on both axes — the only partially collapsed set (73.5% unique, 40.1% distinct
+scaffolds, mean pairwise Tanimoto distance 0.632 against 0.71-0.90 elsewhere) and one of the two
+positive gaps — and that coincidence is recorded without interpretation.
