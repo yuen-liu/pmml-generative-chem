@@ -44,6 +44,15 @@ All four are reproducibility-relevant: without the first two nothing runs at all
 4. **CUDA 12.1 build on a CUDA 12.0 driver works.** This host runs driver 525.125 (CUDA 12.0)
    against `pytorch=2.2.1=*cuda12.1*`; CUDA minor-version compatibility covers it. Verified with
    a real GPU matmul, not just `torch.cuda.is_available()`. No driver upgrade needed.
+5. **`export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` and `--batch-size 25` for
+   generation on this 24 GB card.** At `--batch-size 100` generation OOMs partway through the
+   six pockets: `dynamics_hetero._forward` builds a dense pairwise `edge_logits` tensor and
+   symmetrises it with `edge_logits.transpose(0, 1)`, which allocates a second full copy — a
+   6.92 GiB request that failed with 2.31 GiB free and ~6.87 GiB reserved-but-unallocated, i.e.
+   as much fragmentation as shortfall. Pocket size drives the edge count, so the pocket that
+   OOMs is not the first one tried: 14gs completed at batch 100 and 1umd (68 pocket residues
+   against 14gs's 32) died. Both settings are applied by `run_all.sh`; they are recorded here
+   because a rerun without them does not reproduce, it crashes.
 
 A fifth, non-fatal note: conda reports dependency conflicts for `prody 2.4.0` (it pins
 `biopython<=1.79` and `numpy<1.24` against the env's 1.83 / 1.26.4). This comes from upstream's
@@ -53,6 +62,25 @@ own spec and has not caused a failure in anything exercised so far.
 mid-extraction, which left a corrupted `pytorch` package and a stale `libstdc++` in the conda
 package cache; both surfaced later as confusing, misattributed errors. Build it in the
 foreground.
+
+## A reproducibility hazard, not just a fixed bug
+
+`dock_natives.py` keys its output CSV, pose directory and `.done` markers by exhaustiveness
+(`natives_replicated_exh08.csv`, `_natives_rep_exh08/`, ...). This is load-bearing, not tidiness.
+
+The control runs two arms at different `--exhaustiveness` (8, the matrix's own setting and the
+gate; 32, to measure search bias). An earlier version of the script wrote all arms to one
+directory with filenames keyed only by `{source}__{target}__seed{N}.sdf`. Because every stage
+here resumes by checking for a `.done` marker, launching the exhaustiveness-8 arm after the 32
+arm would have found those markers, skipped every run, and **reported the exhaustiveness-32
+poses as the exhaustiveness-8 gate result** -- silently, with no error and no missing file, and
+with the correct value of 8 written into the CSV's own `exhaustiveness` column, because that
+column records the argument rather than the setting the poses were produced under.
+
+The general hazard: *checkpoint markers must be keyed by every parameter that changes the
+output.* Any new run parameter needs the same treatment, or resumption quietly serves stale
+results from a different configuration. Nothing else in this pipeline varies a docking parameter
+across runs of the same stage, so this is currently the only place it bites.
 
 ## This machine
 

@@ -67,9 +67,10 @@ including the diagonal — molecules get no credit for arriving pre-posed in the
 pocket.
 
 gnina v1.1, box auto-set from the receiving pocket's own reference ligand
-(`--autobox_ligand <target ref>.sdf --autobox_add 4`), `--seed 0`, default exhaustiveness and
-number of modes, and **`--cnn_scoring none`**: the primary metric is the Vina term, so CNN
-rescoring would only add cost. Best pose per molecule per target is taken.
+(`--autobox_ligand <target ref>.sdf --autobox_add 4`), `--seed 0`, default exhaustiveness (8)
+and default number of modes — one run per (molecule, target), with search noise averaging over
+the 300 molecules in each cell rather than over seeds — and **`--cnn_scoring none`**: the
+primary metric is the Vina term, so CNN rescoring would only add cost. Best pose per molecule per target is taken.
 
 The bundled all-in-one evaluator is deliberately not used for this. Generation runs on the GPU
 (~1.25 GPU-hours for 1800 molecules); docking is distributed across the 48 CPU cores.
@@ -133,7 +134,31 @@ Therefore, fixed in advance:
 ## Positive control: the native ligand, and when a null may not be read
 
 Each pocket's own crystallographic reference ligand is docked into all six pockets under the
-identical protocol — 36 runs against 10,800, so effectively free.
+identical protocol — 36 cells against 10,800 runs, so effectively free.
+
+**Replication (amendment 1, 2026-12-14 — see Amendments).** Each of the 36 cells is docked under
+**10 independent gnina seeds (0–9)**, at **both exhaustiveness 8 and exhaustiveness 32** — two
+arms of 360 runs each — and reported as per-cell means with their spread across seeds. One
+ligand in one pocket is a single sample from a stochastic Monte-Carlo search, so a single-run
+cell has no within-cell variance and an individual inverted cell cannot be distinguished from
+search noise. The gate is read against replicated means only, and the exhaustiveness used is
+recorded in every output row.
+
+Both arms are run because **insufficient search is biased, not merely noisy.** It systematically
+returns worse poses by an amount that depends on receptor size and burial, which is precisely
+the shape of artefact that could create or mask a matched-vs-mismatched gap; averaging over the
+300 molecules in a matrix cell shrinks variance but not bias.
+
+- **Exhaustiveness 8 — the gate.** gnina's default, the setting the 6 × 6 matrix itself uses.
+  The control must pass *at the matrix's own setting*: a control run only at 32 is not comparable
+  to the thing it gates.
+- **Exhaustiveness 32 — the search-bias arm.** Quantifies how much the default's truncated search
+  costs, as a reference ceiling.
+
+**Added decision rule — undersearch.** If the native gap is present at exhaustiveness 32 but
+absent or inverted at 8, the matrix protocol is **undersearched**. In that case matrix
+exhaustiveness is raised and the 6 × 6 is recost *before* the full generation-and-docking run.
+**The matrix is not run at a setting the control could not pass.**
 
 These are the ligands that genuinely belong to their pockets, so **the native ligands should
 show the largest intended-vs-mismatched gap in the experiment.** This is registered as a
@@ -219,3 +244,117 @@ including the failure count, so that a gap cannot be an artefact of dropped mole
 
 Public checkpoint, inference only. No finetuning, no preference alignment, no FlexFlow
 side-chain sampling, no KLIFS data.
+
+## Amendments
+
+Recorded rather than silently applied. Each states what changed, when, what had already been
+seen, and whether any decision threshold moved.
+
+### Amendment 1 — replication of the native-ligand positive control (2026-12-14)
+
+**Changed.** The native positive control is docked under 10 seeds per cell and read as per-cell
+means with spread. Previously the protocol inherited the matrix line — one run per cell, seed 0,
+default exhaustiveness 8 — and did not state a seed count or exhaustiveness for the control at
+all. It should have.
+
+**What had been seen.** The first-pass 36-cell control had been run, giving a pooled native gap
+of −0.037 kcal/mol per heavy atom, negative in 4 of 6 pockets, with 14gs flat (+0.001) and 5w2g
+inverted (+0.066). No generated-molecule docking result had been seen; the matrix is incomplete.
+
+**Why this is not a revision of the test.** The flaw is in the control's measurement precision,
+not in its definition. Each of the 36 cells held exactly one docking run of one ligand, so there
+was no within-cell variance at all, while gnina's global search is stochastic — run-to-run spread
+on a single ligand is of the same order as the gap being measured. A single inverted cell at
+n = 1 is therefore uninformative in either direction, and the first-pass numbers above cannot
+support *or* reject the gate. Replication is what makes the registered gate readable.
+
+**What did not change.** The gate's criterion, the primary metric, the pooled-CI construction
+(bootstrap by source pocket, effective n = 6), the ≥ 5 % / 2–5 % / < 2 % thresholds, the ≥ 5-of-6
+direction requirement, and the matrix protocol (`--seed 0`, exhaustiveness 8, one run per
+molecule per target) are all untouched.
+
+**Outcome (recorded 2026-12-14).** Replication *refuted* the hypothesis that motivated it. Seed
+spread is negligible — max sd 0.0041, median 0.0010 across the 36 cells, against per-source gaps
+of order 0.02–0.16 — and the single-run values reproduce to within 0.001. gnina's search on these
+single ligands is effectively deterministic here, so the inversions are a property of the setup
+and not of search noise. The replication stands as the right check, with a negative answer.
+
+**Standing rule.** If the replicated control fails the gate, that is reported as a methods
+failure, per the gate's own terms. The docking protocol does not get re-tuned until the native
+line passes, and no null about DrugFlow is read in the meantime. Diagnosis, if needed, proceeds
+in a fixed order — box padding, receptor protonation (CrossDocked receptors may ship without
+hydrogens), then site promiscuity, since the six pockets were filtered on reference-ligand heavy
+atom count and not on burial, leaving a shallow solvent-exposed site that scores everything alike
+a live possibility. Pocket burial and volume for all six are reported with that diagnosis.
+
+### Amendment 2 — both exhaustiveness arms, and the undersearch rule (2026-12-14)
+
+**Changed.** The control is run at **both exhaustiveness 8 and 32**, 10 seeds each, with outputs,
+pose directories and `.done` markers keyed by exhaustiveness. The exhaustiveness-8 arm is the
+gate; the 32 arm measures search bias. The **undersearch rule** stated in the control section is
+added: a gap present at 32 but absent or inverted at 8 means the matrix protocol is undersearched,
+and matrix exhaustiveness is raised and recost before generating.
+
+**Why.** A control run only at a setting the matrix does not use is not comparable to the thing it
+gates. Insufficient search is *biased*, not merely noisy: it systematically returns worse poses by
+an amount that depends on receptor size and burial — precisely the shape of artefact that could
+create or mask a matched-vs-mismatched gap — and averaging over the 300 molecules in a matrix cell
+shrinks variance but not bias. A control passing only at 32 would otherwise license a matrix run
+at a setting the control itself could not pass.
+
+**What did not change.** The matrix protocol stays at exhaustiveness 8 unless the undersearch rule
+fires, in which case the change is forced by the control and recorded as a further amendment
+before any generated molecule is docked. The 32 arm is a stricter ceiling to read the model's gap
+against; it is not itself the gate.
+
+### Amendment 3 — the matrix proceeds under an ambiguous gate (2026-12-14)
+
+**Recorded before the exhaustiveness-8 arm finished**, so that the forward decision is not a
+reaction to the gate number it governs. At the time of writing, the exhaustiveness-32 arm was
+complete and the 8 arm was mid-run.
+
+**The gate's reading: AMBIGUOUS. Not passed.** On the 32 arm the pooled native gap is −0.0376,
+which is 10.8 % of mean own-pocket efficiency and so above the 5 % line on magnitude, but its
+95 % CI bootstrapped over the six source pockets is [−0.0970, +0.0152] and **includes zero**, and
+the ≥ 5-of-6 direction count is satisfied only by a cell whose gap is −0.0002 — numerically zero.
+Magnitude and direction disagree. The control is not claimed to have passed.
+
+**Decision: the matrix proceeds anyway**, on the following argument, which is recorded here so it
+can be judged on its merits rather than reconstructed afterwards.
+
+**The confound is specific to the native design, not to the docking protocol.** The 36 cells show
+receptor-level offsets of ±0.13 — 4tos scores every foreign ligand about 0.13 better than the
+other receptors do, 5w2g worse — against a pooled diagonal effect of 0.038. The native control
+cannot separate the two, because with **one ligand per source** there is nothing to average over
+within a target column: every comparison it can make crosses receptors.
+
+The matrix is not built that way. Its **by-target view — the prereg's primary view — holds the
+receptor fixed within a column**: for target T it compares the 300 molecules generated for T
+against the 1,500 generated for the other five pockets, *all docked into T*, under one receptor,
+one box and one scoring function. A receptor-strength offset is constant within that column and
+cancels from the contrast exactly. The confound that makes the native gate ambiguous is therefore
+absent from the quantity the experiment actually tests.
+
+**What this is not.** It is not a claim that the gate passed, nor a weakening of the gate's terms
+for any later reading. It is a judgement that the gate, as designed, cannot resolve the question
+for a reason now understood — one ligand per source — and that the matrix's primary view is not
+subject to that reason. If the matrix's own by-target result is itself ambiguous, this amendment
+provides no cover for reading it as support.
+
+**Frozen, explicitly.** No new control arms, no new pockets, no new metrics, and **no dropping of
+4tos or 5w2g** — excluding the pockets whose behaviour prompted the concern would be post-hoc
+selection on the outcome, and it is forbidden here.
+
+**Post-hoc analyses, declared as post-hoc.** Two further analyses are run on the *existing* 36
+cells with no new docking runs: an additive two-way fit
+`score(i,j) = mu + receptor(i) + ligand(j) + delta·1[i=j]`, whose `delta` estimates specificity
+with receptor and ligand main effects removed, and a **diagonal-rank** statistic, the rank of each
+receptor's own ligand among the six docked into it, which is immune to additive receptor offsets.
+Both are labelled POST-HOC in the results README. **Neither is used to decide the gate**, and the
+pre-registered by-source gap remains the primary reported quantity whatever they show.
+
+**The 5-of-6 rule is not amended retroactively.** The raw count is reported exactly as registered,
+followed by the count under a magnitude floor as a *sensitivity analysis only*. The flaw — that a
+direction count with no magnitude floor can turn on a gap of 0.0002 and so look categorical when
+it is not — is recorded as a lesson for future preregistrations, not repaired in this one after
+the fact.

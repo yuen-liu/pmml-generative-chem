@@ -67,18 +67,28 @@ def write_shard(mols, path):
     return n
 
 
-def run_gnina(receptor, ref_ligand, ligands_sdf, out_sdf, cpu=1):
+def run_gnina(receptor, ref_ligand, ligands_sdf, out_sdf, cpu=1,
+              seed=SEED, exhaustiveness=None, autobox_add=AUTOBOX_ADD):
+    """One gnina invocation.
+
+    `seed` and `exhaustiveness` are explicit because gnina's Monte-Carlo search is stochastic:
+    a single run on a single ligand carries run-to-run spread, so the native positive control
+    replicates over seeds (see dock_natives.py). Defaults reproduce the matrix protocol exactly
+    -- seed 0, gnina's own default exhaustiveness -- so dock.py is unaffected.
+    """
     cmd = [
         "gnina",
         "-r", str(receptor),
         "-l", str(ligands_sdf),
         "--autobox_ligand", str(ref_ligand),
-        "--autobox_add", str(AUTOBOX_ADD),
-        "--seed", str(SEED),
+        "--autobox_add", str(autobox_add),
+        "--seed", str(seed),
         "--cnn_scoring", CNN_SCORING,
         "--cpu", str(cpu),
         "-o", str(out_sdf),
     ]
+    if exhaustiveness is not None:
+        cmd += ["--exhaustiveness", str(exhaustiveness)]
     res = subprocess.run(cmd, capture_output=True, text=True)
     return res.returncode, res.stderr[-2000:]
 
@@ -96,13 +106,15 @@ def dock_shard(task):
     return (source, target, shard_idx, True, "docked")
 
 
-def build_tasks(sources, targets, pockets, shard_size, shard_dir):
+def build_tasks(sources, targets, pockets, shard_size, shard_dir, n_molecules=None):
     tasks = []
     for source in sources:
         gen = GENDIR / f"{source}.sdf"
         if not gen.exists():
             raise SystemExit(f"missing generated molecules: {gen}")
         mols = read_molecules(gen)
+        if n_molecules is not None:
+            mols = mols[:n_molecules]   # first n in generation order; no selection on score
         shard_dir.mkdir(parents=True, exist_ok=True)
         shards = []
         for s in range(0, len(mols), shard_size):
@@ -125,12 +137,15 @@ def build_tasks(sources, targets, pockets, shard_size, shard_dir):
     return tasks
 
 
-def collect(sources, targets, out_csv):
+def collect(sources, targets, out_csv, n_molecules=None):
     """Parse docked poses into one tidy row per (source, target, molecule): best affinity."""
     rows = []
     for source in sources:
         heavy = {}
-        for i, m in read_molecules(GENDIR / f"{source}.sdf"):
+        gen_mols = read_molecules(GENDIR / f"{source}.sdf")
+        if n_molecules is not None:
+            gen_mols = gen_mols[:n_molecules]
+        for i, m in gen_mols:
             heavy[f"mol{i:04d}"] = m.GetNumHeavyAtoms() if m is not None else None
         for target in targets:
             outdir = DOCKDIR / f"{source}__{target}"
@@ -173,6 +188,9 @@ def main():
     ap.add_argument("--shard-size", type=int, default=25)
     ap.add_argument("--out-csv", type=Path, default=DOCKDIR / "docking_results.csv")
     ap.add_argument("--collect-only", action="store_true")
+    ap.add_argument("--n-molecules", type=int, default=None,
+                    help="dock only the first N generated molecules per source pocket "
+                         "(generation order, no selection on score); default: all")
     args = ap.parse_args()
 
     pockets = load_pockets()
@@ -182,7 +200,8 @@ def main():
 
     if not args.collect_only:
         shard_dir = DOCKDIR / "_shards"
-        tasks = build_tasks(args.sources, args.targets, pockets, args.shard_size, shard_dir)
+        tasks = build_tasks(args.sources, args.targets, pockets, args.shard_size, shard_dir,
+                            n_molecules=args.n_molecules)
         todo = [t for t in tasks if not Path(str(t[4]) + ".done").exists()]
         print(f"{len(tasks)} shards total, {len(tasks) - len(todo)} already done, "
               f"{len(todo)} to run on {args.jobs} workers", flush=True)
@@ -199,7 +218,7 @@ def main():
         if failures:
             print(f"{len(failures)} shard failures", file=sys.stderr)
 
-    collect(args.sources, args.targets, args.out_csv)
+    collect(args.sources, args.targets, args.out_csv, n_molecules=args.n_molecules)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,185 @@
+
+==============================================================================
+ARM: exhaustiveness 8  (THE GATE -- the matrix setting)
+==============================================================================
+10 seeds per cell, 6x6 cells
+
+seed spread across all 36 cells: max sd 0.0312, median sd 0.0013
+
+per-cell mean vina efficiency (rows = ligand source, cols = receiving pocket; * = intended):
+                    14gs        1umd        3kc1        4g3d        4tos        5w2g
+  14gs           -0.385*     -0.265      -0.414      -0.426      -0.487      -0.320 
+  1umd           -0.273      -0.399*     -0.297      -0.317      -0.375      -0.239 
+  3kc1           -0.341      -0.325      -0.374*     -0.391      -0.415      -0.310 
+  4g3d           -0.252      -0.279      -0.275      -0.302*     -0.355      -0.237 
+  4tos           -0.224      -0.222      -0.200      -0.235      -0.378*     -0.226 
+  5w2g           -0.270      -0.305      -0.296      -0.326      -0.379      -0.251*
+
+per-source gap (own - mismatched; negative = ligand prefers its own pocket):
+  14gs   own -0.385   mismatched -0.382   gap -0.0026
+  1umd   own -0.399   mismatched -0.300   gap -0.0983
+  3kc1   own -0.374   mismatched -0.356   gap -0.0175
+  4g3d   own -0.302   mismatched -0.280   gap -0.0218
+  4tos   own -0.378   mismatched -0.221   gap -0.1563
+  5w2g   own -0.251   mismatched -0.315   gap +0.0641   <-- INVERTED
+
+  pooled gap -0.0387  95% CI [-0.0979, +0.0140]  (bootstrap over 6 source pockets)
+  negative in 5/6 pockets   |gap| as % of mean own-pocket efficiency: 11.1%
+  registered thresholds: >=5% supported, 2-5% ambiguous, <2% null; direction requires >=5/6
+
+receptor marginal (mean over the 5 foreign ligands docked INTO it):
+  14gs   -0.272  (spread across ligands 0.039)
+  1umd   -0.279  (spread across ligands 0.035)
+  3kc1   -0.297  (spread across ligands 0.069)
+  4g3d   -0.339  (spread across ligands 0.066)
+  4tos   -0.402  (spread across ligands 0.046)
+  5w2g   -0.266  (spread across ligands 0.040)
+
+ligand marginal (mean of one ligand over the 5 foreign pockets):
+  14gs   -0.382  (spread across pockets 0.079)
+  1umd   -0.300  (spread across pockets 0.046)
+  3kc1   -0.356  (spread across pockets 0.040)
+  4g3d   -0.280  (spread across pockets 0.041)
+  4tos   -0.221  (spread across pockets 0.011)
+  5w2g   -0.315  (spread across pockets 0.037)
+
+  SENSITIVITY ONLY (the registered rule is the raw count above): with a magnitude floor
+  of 0.005, negative in 4/6 rather than 5/6. The 5-of-6 rule as registered
+  counts sign without a floor; recorded as a lesson, not amended retroactively.
+
+------------------------------------------------------------------------------
+POST-HOC on the same 36 cells, exhaustiveness 8 (declared post-hoc; NOT used to decide the gate)
+------------------------------------------------------------------------------
+
+1. Additive two-way fit: score(i,j) = mu + receptor(i) + ligand(j) + delta*1[i=j]
+   mu -0.3092
+   receptor effects (negative = generically stronger site):
+     14gs   +0.0249
+     1umd   +0.0166
+     3kc1   +0.0063
+     4g3d   -0.0171
+     4tos   -0.0824
+     5w2g   +0.0517
+   ligand effects (negative = generically better binder):
+     14gs   -0.0671
+     1umd   -0.0009
+     3kc1   -0.0436
+     4g3d   +0.0322
+     4tos   +0.0684
+     5w2g   +0.0111
+
+   delta (specificity, main effects removed) -0.0387  95% CI [-0.0663, -0.0036]
+   (resampling pockets as units, row and column together; n = 6)
+
+2. Diagonal rank: rank of each receptor's OWN ligand among the six docked into it
+   (1 = own ligand scores best; immune to additive receptor offsets)
+     14gs   rank 1 of 6
+     1umd   rank 1 of 6
+     3kc1   rank 2 of 6
+     4g3d   rank 5 of 6
+     4tos   rank 4 of 6
+     5w2g   rank 3 of 6
+
+   mean rank 2.67 of 6  (chance = 3.5);  rank 1 in 2/6
+
+==============================================================================
+ARM: exhaustiveness 32  (search-bias reference)
+==============================================================================
+10 seeds per cell, 6x6 cells
+
+seed spread across all 36 cells: max sd 0.0041, median sd 0.0010
+
+per-cell mean vina efficiency (rows = ligand source, cols = receiving pocket; * = intended):
+                    14gs        1umd        3kc1        4g3d        4tos        5w2g
+  14gs           -0.386*     -0.265      -0.414      -0.426      -0.503      -0.320 
+  1umd           -0.276      -0.398*     -0.301      -0.317      -0.376      -0.243 
+  3kc1           -0.342      -0.326      -0.375*     -0.392      -0.414      -0.310 
+  4g3d           -0.253      -0.280      -0.276      -0.302*     -0.355      -0.239 
+  4tos           -0.224      -0.221      -0.201      -0.235      -0.378*     -0.226 
+  5w2g           -0.271      -0.305      -0.296      -0.332      -0.380      -0.252*
+
+per-source gap (own - mismatched; negative = ligand prefers its own pocket):
+  14gs   own -0.386   mismatched -0.385   gap -0.0002
+  1umd   own -0.398   mismatched -0.303   gap -0.0955
+  3kc1   own -0.375   mismatched -0.357   gap -0.0178
+  4g3d   own -0.302   mismatched -0.281   gap -0.0211
+  4tos   own -0.378   mismatched -0.222   gap -0.1561
+  5w2g   own -0.252   mismatched -0.317   gap +0.0651   <-- INVERTED
+
+  pooled gap -0.0376  95% CI [-0.0970, +0.0152]  (bootstrap over 6 source pockets)
+  negative in 5/6 pockets   |gap| as % of mean own-pocket efficiency: 10.8%
+  registered thresholds: >=5% supported, 2-5% ambiguous, <2% null; direction requires >=5/6
+
+receptor marginal (mean over the 5 foreign ligands docked INTO it):
+  14gs   -0.273  (spread across ligands 0.039)
+  1umd   -0.279  (spread across ligands 0.036)
+  3kc1   -0.298  (spread across ligands 0.069)
+  4g3d   -0.340  (spread across ligands 0.066)
+  4tos   -0.406  (spread across ligands 0.052)
+  5w2g   -0.268  (spread across ligands 0.039)
+
+ligand marginal (mean of one ligand over the 5 foreign pockets):
+  14gs   -0.385  (spread across pockets 0.084)
+  1umd   -0.303  (spread across pockets 0.044)
+  3kc1   -0.357  (spread across pockets 0.040)
+  4g3d   -0.281  (spread across pockets 0.040)
+  4tos   -0.222  (spread across pockets 0.011)
+  5w2g   -0.317  (spread across pockets 0.037)
+
+  SENSITIVITY ONLY (the registered rule is the raw count above): with a magnitude floor
+  of 0.005, negative in 4/6 rather than 5/6. The 5-of-6 rule as registered
+  counts sign without a floor; recorded as a lesson, not amended retroactively.
+
+------------------------------------------------------------------------------
+POST-HOC on the same 36 cells, exhaustiveness 32 (declared post-hoc; NOT used to decide the gate)
+------------------------------------------------------------------------------
+
+1. Additive two-way fit: score(i,j) = mu + receptor(i) + ligand(j) + delta*1[i=j]
+   mu -0.3107
+   receptor effects (negative = generically stronger site):
+     14gs   +0.0249
+     1umd   +0.0177
+     3kc1   +0.0065
+     4g3d   -0.0171
+     4tos   -0.0840
+     5w2g   +0.0519
+   ligand effects (negative = generically better binder):
+     14gs   -0.0686
+     1umd   -0.0015
+     3kc1   -0.0427
+     4g3d   +0.0326
+     4tos   +0.0694
+     5w2g   +0.0108
+
+   delta (specificity, main effects removed) -0.0376  95% CI [-0.0651, -0.0035]
+   (resampling pockets as units, row and column together; n = 6)
+
+2. Diagonal rank: rank of each receptor's OWN ligand among the six docked into it
+   (1 = own ligand scores best; immune to additive receptor offsets)
+     14gs   rank 1 of 6
+     1umd   rank 1 of 6
+     3kc1   rank 2 of 6
+     4g3d   rank 5 of 6
+     4tos   rank 4 of 6
+     5w2g   rank 3 of 6
+
+   mean rank 2.67 of 6  (chance = 3.5);  rank 1 in 2/6
+
+==============================================================================
+SEARCH BIAS AND THE UNDERSEARCH RULE
+==============================================================================
+  pooled gap at exh 8  (gate): -0.0387  CI [-0.0979, +0.0140]  5/6 negative
+  pooled gap at exh 32       : -0.0376  CI [-0.0970, +0.0152]  5/6 negative
+
+  per-source gap, 8 vs 32:
+    14gs   -0.0026 -> -0.0002   (delta +0.0024)
+    1umd   -0.0983 -> -0.0955   (delta +0.0029)
+    3kc1   -0.0175 -> -0.0178   (delta -0.0004)
+    4g3d   -0.0218 -> -0.0211   (delta +0.0006)
+    4tos   -0.1563 -> -0.1561   (delta +0.0002)
+    5w2g   +0.0641 -> +0.0651   (delta +0.0010)
+
+  Registered rule: if the gap is present at 32 but absent or inverted at 8, the
+  matrix protocol is undersearched -- raise matrix exhaustiveness and recost
+  before generating the full 6x6. The matrix is not run at a setting the control
+  could not pass.
